@@ -1,0 +1,106 @@
+{"gatherHeight":0.22,
+"stems":[
+{"id":"rose_cream","name":"Cream rose","color":"#F3EBD3","headSize":0.09,"hasLeaves":true,"stemTip":[-0.01118,-0.08107,0.02626],"stemDir":[-0.43518,-0.89867,0.05496],"stemRadius":0.0015,"stemColor":"#5C4430"},
+{"id":"rose_paleyellow","name":"Pale yellow rose","color":"#F2E6A8","headSize":0.09,"hasLeaves":true,"stemTip":[0.00231,-0.04848,0.03677],"stemDir":[0.07174,-0.77894,0.62298],"stemRadius":0.00214,"stemColor":"#6A7831"},
+{"id":"rose_peach","name":"Peach rose","color":"#F4BE8A","headSize":0.08,"hasLeaves":true,"stemTip":[0.00195,-0.11771,0.02601],"stemDir":[-0.11916,-0.97995,0.15969],"stemRadius":0.00167,"stemColor":"#C3B86B"},
+{"id":"rose_softpink","name":"Soft pink rose","color":"#EDB0B2","headSize":0.09,"hasLeaves":true,"stemTip":[0,0,0],"stemDir":[0,-1,0],"stemRadius":0.0025,"stemColor":"#66874C"},
+{"id":"gerbera_cream","name":"Cream gerbera","color":"#F4EEDD","headSize":0.1,"hasLeaves":true,"stemTip":[-0.00283,-0.16619,-0.00699],"stemDir":[-0.00601,-0.99926,-0.0381],"stemRadius":0.00187,"stemColor":"#89B03B"},
+{"id":"lily_palepink","name":"Pale pink lily","color":"#F0C3D3","headSize":0.15,"hasLeaves":true,"stemTip":[0,0,0],"stemDir":[0,-1,0],"stemRadius":0.0025,"stemColor":"#66874C"},
+{"id":"hydrangea_lavender","name":"Lavender hydrangea","color":"#A8A7E2","headSize":0.16,"hasLeaves":true,"stemTip":[-0.0103,-0.15668,-0.0488],"stemDir":[0.03303,-0.9828,-0.18171],"stemRadius":0.004,"stemColor":"#C2C67E"},
+{"id":"peony_lavender","name":"Lavender peony","color":"#E6C6DE","headSize":0.12,"hasLeaves":true,"stemTip":[0.00023,-0.10376,-0.00018],"stemDir":[0.0035,-0.9961,-0.08819],"stemRadius":0.00192,"stemColor":"#52603A"},
+{"id":"billyball","name":"Billy ball","color":"#E8C25A","headSize":0.03,"hasLeaves":false,"stemTip":[-0.00072,-0.13341,-0.00236],"stemDir":[-0.0063,-0.99735,0.07243],"stemRadius":0.00161,"stemColor":"#524B2C"},
+{"id":"rose_longstem","name":"Long-stem rose","color":"#D9708F","headSize":0.07,"hasLeaves":false,"stemTip":[-0.00825,-0.09358,-0.02149],"stemDir":[-0.09544,-0.99508,-0.02656],"stemRadius":0.0015,"stemColor":"#432108"}],
+"vases":[
+{"id":"ceramic_01","name":"Cream bud vase","color":"#EDE6D6","height":0.2,"bodyRadius":0.055,"mouthRadius":0.022,"mouthHeight":0.2,"capacity":3},
+{"id":"ceramic_02","name":"Pale sage cylinder","color":"#CCDECC","height":0.22,"bodyRadius":0.055,"mouthRadius":0.05,"mouthHeight":0.22,"capacity":7},
+{"id":"ceramic_03","name":"Ivory round vase","color":"#F2EDE0","height":0.26,"bodyRadius":0.1,"mouthRadius":0.065,"mouthHeight":0.26,"capacity":14}],
+"credits":[
+ {
+  "id": "rose_cream",
+  "title": "Tchaikovsky Rose 20220510",
+  "author": "Akiko_NAKAMURA",
+  "username": "Akiko_NAKAMUR",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/tchaikovsky-rose-20220510-48ed9064870c4f339b7d708d72641b04"
+ },
+ {
+  "id": "rose_paleyellow",
+  "title": "Elina Rose 2022 Spring",
+  "author": "Akiko_NAKAMURA",
+  "username": "Akiko_NAKAMUR",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/elina-rose-2022-spring-a4b9350d30e746f89888b293f3313ab0"
+ },
+ {
+  "id": "rose_peach",
+  "title": "Pale orange rose\uff08name unknown\uff09",
+  "author": "Akiko_NAKAMURA",
+  "username": "Akiko_NAKAMUR",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/pale-orange-rosename-unknown-47594b5e34f44f2982cb2a1f506318b9"
+ },
+ {
+  "id": "rose_softpink",
+  "title": "Pink Rose",
+  "author": "Lassi Kaukonen",
+  "username": "thesidekick",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/pink-rose-0223e8e9df034fb7a0234e957051ff97"
+ },
+ {
+  "id": "gerbera_cream",
+  "title": "Gerbera Daisy \u2013 Downloadable Floral Scan",
+  "author": "David Antalek",
+  "username": "David.Antalek",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/gerbera-daisy-downloadable-floral-scan-67292c270d9a438f9be4a995c4f1394a"
+ },
+ {
+  "id": "lily_palepink",
+  "title": "Lily Blossom",
+  "author": "Aron Mimietz",
+  "username": "_AronMimietz",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/lily-blossom-4f70f8d256074a3c93aa4a72e34a95b6"
+ },
+ {
+  "id": "hydrangea_lavender",
+  "title": "Hydrangea_blue_20220615 \u7d2b\u967d\u82b1\uff08\u9752\uff09",
+  "author": "Akiko_NAKAMURA",
+  "username": "Akiko_NAKAMUR",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/hydrangea-blue-20220615-69fd19ab6fe545999fa1e71bea910288"
+ },
+ {
+  "id": "bouquet_mixed",
+  "title": "Mixed Flower Bouquet \u2013 Downloadable 3D Scan",
+  "author": "David Antalek",
+  "username": "David.Antalek",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/mixed-flower-bouquet-downloadable-3d-scan-e19a4c1a3b1541308923c744221899e7"
+ },
+ {
+  "id": "peony_lavender",
+  "title": "Peony",
+  "author": "Terrie Simmons-Ehrhardt",
+  "username": "terrielsimmons",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/peony-4a90c5fa3d824d1d87cd63bbae14ca59"
+ },
+ {
+  "id": "rose_longstem",
+  "title": "Rose",
+  "author": "Scaniverse",
+  "username": "scaniverse",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/rose-c269c1cbac29486b969f6a926612298e"
+ },
+ {
+  "id": "billyball",
+  "title": "Billy Ball Flower 3D Scan",
+  "author": "Arkify 3D",
+  "username": "arkify",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/billy-ball-flower-3d-scan-4a298f180dcf4044aabf55c35bec4493"
+ }
+]}

@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1b1d1a">
+<title>Flower AR</title>
+<style>
+  :root { --bg:#1b1d1a; --panel:#252823; --line:#3a3e36; --text:#ecebe4; --dim:#a5a89c; --accent:#e9b7b0; --green:#9cc59a; --rec:#e0605a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 -apple-system, system-ui, Roboto, sans-serif; user-select:none; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 14px 8px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; font-weight:600; margin:0; flex:1; letter-spacing:.2px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#666; flex:none; }
+  .dot.on { background:var(--green); }
+  #status { color:var(--dim); font-size:13px; text-align:right; }
+  main { padding:10px 12px 90px; max-width:560px; margin:0 auto; }
+  .views { display:grid; grid-template-columns:1.6fr 1fr; gap:8px; }
+  .view { background:var(--panel); border-radius:14px; position:relative; overflow:hidden; }
+  .view canvas { width:100%; display:block; touch-action:none; }
+  .view span { position:absolute; left:10px; top:7px; font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.8px; pointer-events:none; }
+  .row { display:flex; gap:8px; align-items:center; margin:10px 0; flex-wrap:wrap; }
+  .card { background:var(--panel); border-radius:14px; padding:10px 12px; margin:10px 0; }
+  .card h2 { font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.8px; margin:0 0 8px; font-weight:600; }
+  button, select, a.btn { background:#30342d; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 12px; font:inherit; }
+  button:active { background:#3a3f36; }
+  a.btn { text-decoration:none; display:inline-block; }
+  button.primary { background:var(--accent); color:#2a1d1c; border-color:transparent; font-weight:600; }
+  button.seg { border-radius:0; flex:1; }
+  .segs { display:flex; flex:1; }
+  .segs button:first-child { border-radius:10px 0 0 10px; } .segs button:last-child { border-radius:0 10px 10px 0; }
+  button.sel { background:var(--accent); color:#2a1d1c; border-color:transparent; }
+  .palette { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; }
+  .palette button { display:flex; align-items:center; gap:8px; text-align:left; }
+  .swatch { width:16px; height:16px; border-radius:50%; flex:none; border:1px solid #0003; }
+  label { color:var(--dim); font-size:13px; min-width:62px; }
+  input[type=range] { flex:1; accent-color:var(--accent); }
+  select { flex:1; }
+  #rec { min-width:96px; }
+  #rec.on { background:var(--rec); color:#fff; border-color:transparent; }
+  .muted { color:var(--dim); font-size:13px; }
+  .hidden { display:none !important; }
+  body.standalone .glasses-only { display:none !important; }
+  body:not(.standalone) .standalone-only { display:none !important; }
+  #saved button { margin:0 6px 6px 0; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/build/three.module.min.js" } }</script>
+</head>
+<body>
+<header>
+  <div class="dot" id="conn"></div>
+  <h1>Flower AR</h1>
+  <div id="status">connecting…</div>
+</header>
+<div id="pair" class="hidden">
+  <div class="card">
+    <h2>Pair with the glasses</h2>
+    <div class="muted" id="pairmsg">Enter the 6-digit code shown low in the glasses.</div>
+    <div class="row"><input id="paircode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="font-size:22px;letter-spacing:6px;width:9em;background:#30342d;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px"><button class="primary" id="pairgo">Pair</button></div>
+  </div>
+</div>
+<main>
+  <div class="row">
+    <div class="segs glasses-only">
+      <button class="seg sel" id="m-studio">Studio</button>
+      <button class="seg" id="m-showcase">Showcase</button>
+    </div>
+    <button id="undo" title="Undo">↶</button>
+  </div>
+
+  <section id="studio">
+    <div class="views">
+      <div class="view"><span>Front</span><canvas id="front"></canvas></div>
+      <div class="view"><span>From above</span><canvas id="top"></canvas></div>
+    </div>
+    <p class="muted" id="hint">Add a stem, then drag its flower to lean and raise it. The stems gather where you'd hold the bunch; from above, drag a stem's small dot to move it in the bunch. The glasses put it in a vase.</p>
+
+    <div class="card" id="selcard">
+      <h2 id="selname">Selected</h2>
+      <div class="row"><label>Turn</label><input type="range" id="turn" min="0" max="360" step="1"></div>
+      <div class="row"><label>Size</label><input type="range" id="size" min="0.6" max="1.5" step="0.01"></div>
+      <div class="row"><button id="leaves">Leaves: on</button><button id="dup">Duplicate</button><button id="del">Remove</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Add a stem</h2>
+      <div class="palette" id="palette"></div>
+    </div>
+    <div class="card">
+      <h2>Arrangement</h2>
+      <p class="muted" id="vasenote">The glasses choose a vase to suit your bunch.</p>
+      <div class="row"><label>Spin</label><input type="range" id="vturn" min="-180" max="180" step="1"></div>
+      <div class="row"><label>Breeze</label><input type="range" id="motion" min="0" max="1" step="0.05"></div>
+    </div>
+  </section>
+
+  <section id="showcase" class="hidden">
+    <div class="card">
+      <h2>Bouquet</h2>
+      <div class="row"><select id="bouquet"></select></div>
+      <p class="muted">A whole arrangement, shown as captured.</p>
+    </div>
+  </section>
+
+  <div class="card">
+    <h2>Share</h2>
+    <p class="muted" id="sharenote">Send this arrangement as a link. The arrangement travels inside the link itself; no website or server keeps it.</p>
+    <div class="row"><button class="primary" id="share">Share link</button><button id="ar" class="standalone-only">View in AR</button><button id="toglasses" class="standalone-only">Open on my glasses</button></div>
+    <p class="muted" id="arnote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Arrangements</h2>
+    <div class="row"><button class="primary" id="save">Save</button><button id="clear">Start over</button></div>
+    <div id="saved"></div>
+  </div>
+
+  <div class="card glasses-only">
+    <h2>Glasses</h2>
+    <div class="row"><label>Card</label><select id="cardsel"></select></div>
+    <div class="row"><button id="move">Place the vase again</button></div>
+    <div class="row" id="dimrow"><label>Dim room</label><input type="range" id="dim" min="0" max="1" step="0.05"></div>
+    <div class="row"><button id="rec">● Record</button><span class="muted" id="rectime"></span></div>
+  </div>
+
+  <div class="card glasses-only">
+    <h2>Recordings</h2>
+    <div class="muted">Clips stay on the glasses' puck until you save them here. They come over your home Wi‑Fi only. On iPhone, Safari asks "Download?": tap Download, then find it under the ⬇ button by the address bar (or Files → Downloads).</div>
+    <div id="clips"></div>
+    <div class="row"><button id="clipsrefresh">Refresh</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Flowers scanned by</h2>
+    <div id="credits" class="muted"></div>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+// Two homes for this page: served by the glasses (http, port 8080: talks to them live), or the public
+// website (stand-alone: arrange, share as a link, view in AR on the phone, open on your own glasses).
+const STANDALONE = location.port !== "8080" || new URLSearchParams(location.search).has("standalone");
+if (STANDALONE) document.body.classList.add("standalone");
+const CARD_NAMES = { J:"Jack", Q:"Queen", K:"King", C:"Clubs", D:"Diamonds", H:"Hearts", S:"Spades" };
+const ANCHOR_TEXT = { starting:"Starting…", show_card:"Look at the card on the table", hold_still:"Hold still…", placed:"Vase placed", restored:"Vase in its place", failed:"Card tracking unavailable" };
+
+let ws = null, cat = null, status = null, seq = 0;
+let state = { type:"state", seq:0, mode:"studio", card:"KH", dimming:-1, record:false, vaseId:"auto", vaseTurn:0, bouquetId:"", motion:0.35, items:[] };
+let selected = null;
+const history = [];
+
+// ---------------- pairing ----------------
+// The glasses only answer a phone that knows their code (shown in the glasses while no phone is
+// connected). Remembered on this phone.
+let code = localStorage.getItem("flower.code") || "";
+const withCode = u => u + (u.includes("?") ? "&" : "?") + "code=" + encodeURIComponent(code);
+function showPair(msg) {
+  $("pair").classList.remove("hidden"); document.querySelector("main").classList.add("hidden");
+  if (msg) $("pairmsg").textContent = msg; $("paircode").focus();
+}
+async function tryPair(c) {
+  try {
+    const r = await fetch(`/pair?code=${encodeURIComponent(c)}`, { cache: "no-store" });
+    if (r.ok) { code = c; localStorage.setItem("flower.code", c); $("pair").classList.add("hidden"); document.querySelector("main").classList.remove("hidden"); return true; }
+    const j = await r.json().catch(() => ({}));
+    showPair(j.locked ? "Too many tries. Wait a minute, then enter the code shown in the glasses." : "That code didn't match. Enter the 6-digit code shown in the glasses.");
+  } catch { showPair("Can't reach the glasses. Check the phone is on the same Wi-Fi as the puck."); }
+  return false;
+}
+$("pairgo").onclick = async () => { const c = $("paircode").value.replace(/\D/g, ""); if (c.length === 6 && await tryPair(c)) connect(); };
+$("paircode").addEventListener("keydown", ev => { if (ev.key === "Enter") $("pairgo").click(); });
+
+// ---------------- connection ----------------
+function connect() {
+  ws = new WebSocket(withCode(`ws://${location.host}/ws`));
+  ws.onopen = () => $("conn").classList.add("on");
+  let opened = false; ws.addEventListener("open", () => opened = true);
+  ws.onclose = async () => {
+    $("conn").classList.remove("on"); $("status").textContent = "glasses not reachable";
+    if (!opened) { try { const r = await fetch(withCode("/pair"), { cache: "no-store" }); if (r.status === 403) { showPair(); return; } } catch {} }
+    setTimeout(connect, 2000);
+  };
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "hello") { cat = m; adopt(m.state); buildUI(); listClips(); offerSharedOnGlasses(); }
+    else if (m.type === "status") { status = m; showStatus(); }
+  };
+}
+let sendQueued = false;
+function send() {
+  if (sendQueued) return; sendQueued = true;
+  requestAnimationFrame(() => {
+    sendQueued = false;
+    state.seq = ++seq;
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(state));
+    localStorage.setItem("flower.current", JSON.stringify(state));
+    standaloneVaseNote();
+  });
+}
+function adopt(s) {
+  if (!s) return;
+  state = Object.assign(state, s); state.type = "state"; state.items = state.items || [];
+  if (cat) state.items = state.items.filter(i => stemDef(i.id));   // flowers no longer in the catalog
+  seq = Math.max(seq, state.seq || 0);
+  state.record = false;
+  if (selected && !state.items.find(i => i.uid === selected)) selected = null;
+}
+
+// ---------------- status ----------------
+function showStatus() {
+  if (!status) return;
+  $("status").textContent = (ANCHOR_TEXT[status.anchor] || status.anchor) + (status.fps ? ` · ${status.fps} fps` : "");
+  if (status.vase) $("vasenote").textContent = `In the glasses: ${status.vase}, chosen to suit your bunch.`;
+  const r = $("rec"); r.classList.toggle("on", status.recording);
+  r.textContent = status.recording ? "■ Stop" : "● Record";
+  state.record = status.recording;
+  const s = Math.floor(status.recordingSeconds || 0);
+  $("rectime").textContent = status.recording ? `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} · ${status.recordingPaused ? "paused while you look away" : "recording the flowers"}` : "";
+  if (wasRecording && !status.recording) setTimeout(listClips, 1500);   // a new clip just finished
+  wasRecording = status.recording;
+}
+
+// ---------------- recordings ----------------
+let wasRecording = false;
+function clipLabel(n) {   // Flower_20261230_131152.mp4 -> 30 Dec, 13:11:52
+  const m = n.match(/_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/); if (!m) return n;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${m[4]}:${m[5]}:${m[6]}`;
+}
+async function listClips() {
+  const box = $("clips");
+  try {
+    const r = await fetch(withCode("/rec/list"), { cache: "no-store" }); const j = await r.json();
+    box.innerHTML = "";
+    if (!j.clips.length) { box.innerHTML = '<div class="muted">No clips on the puck.</div>'; return; }
+    for (const c of j.clips) {
+      const row = document.createElement("div"); row.className = "row";
+      const lab = document.createElement("span"); lab.textContent = `${clipLabel(c.name)} · ${(c.bytes / 1048576).toFixed(1)} MB`;
+      const save = document.createElement("a"); save.textContent = "Save to phone"; save.href = withCode("/rec/get/" + encodeURIComponent(c.name));
+      save.setAttribute("download", c.name); save.className = "btn";
+      const del = document.createElement("button"); del.textContent = "Delete";
+      del.onclick = async () => { if (!confirm(`Delete the ${clipLabel(c.name)} clip from the glasses' puck? Save it first if you want to keep it.`)) return;
+        await fetch(withCode("/rec/del/" + encodeURIComponent(c.name)), { cache: "no-store" }); listClips(); };
+      row.append(lab, save, del); box.appendChild(row);
+    }
+  } catch (e) { box.innerHTML = '<div class="muted">Couldn\'t reach the glasses.</div>'; }
+}
+
+// ---------------- helpers ----------------
+// Where the stems gather (vase space): the glasses put the chosen vase's opening here.
+const GATHER_Y = 0.22, GATHER_R = 0.03;
+const stemDef = id => cat.stems.find(s => s.id === id);
+const sel = () => state.items.find(i => i.uid === selected);
+const uid = () => Math.random().toString(36).slice(2, 8);
+function snapshot() { history.push(JSON.stringify(state.items)); if (history.length > 60) history.shift(); }
+function cardName(c) { return `${CARD_NAMES[c[0]]} of ${CARD_NAMES[c[1]]}`; }
+function clampEntry(it) {
+  const r = GATHER_R, x = it.pos[0], z = it.pos[2], d = Math.hypot(x, z);
+  if (d > r) { it.pos[0] = x / d * r; it.pos[2] = z / d * r; }
+  it.pos[1] = GATHER_Y;
+}
+function clampHead(it) {
+  it.head[1] = Math.max(it.head[1], GATHER_Y + 0.03);
+  const dx = it.head[0]-it.pos[0], dy = it.head[1]-it.pos[1], dz = it.head[2]-it.pos[2], L = Math.hypot(dx,dy,dz), max = 0.62;
+  if (L > max) { it.head = [it.pos[0]+dx/L*max, it.pos[1]+dy/L*max, it.pos[2]+dz/L*max]; }
+  keepOnScreen(it);
+}
+// A flower must stay where a finger can reach it, in both drawings (it can't be picked up off the edge).
+let viewLim = null;   // vase-space limits of what both drawings show, set by draw()
+function keepOnScreen(it) {
+  if (!viewLim) return false;
+  const h = it.head, o = h.slice();
+  h[0] = Math.max(-viewLim.x, Math.min(viewLim.x, h[0]));
+  h[1] = Math.min(viewLim.y, h[1]);
+  h[2] = Math.max(-viewLim.z, Math.min(viewLim.z, h[2]));
+  return h[0] !== o[0] || h[1] !== o[1] || h[2] !== o[2];
+}
+
+// ---------------- UI ----------------
+function buildUI() {
+  const cs = $("cardsel"); cs.innerHTML = "";
+  for (const c of cat.cards) cs.add(new Option(cardName(c), c, false, c === state.card));
+  state.vaseId = "auto";
+  const bs = $("bouquet"); bs.innerHTML = "";
+  for (const b of cat.bouquets) bs.add(new Option(b.name, b.id, false, b.id === state.bouquetId));
+  if (!state.bouquetId && cat.bouquets.length) state.bouquetId = cat.bouquets[0].id;
+  const p = $("palette"); p.innerHTML = "";
+  for (const s of cat.stems) {
+    const b = document.createElement("button");
+    b.innerHTML = `<span class="swatch" style="background:${s.color}"></span>${s.name}`;
+    b.onclick = () => addStem(s);
+    p.appendChild(b);
+  }
+  $("dimrow").classList.toggle("hidden", !cat.dimmingSupported);
+  $("dim").value = state.dimming >= 0 ? state.dimming : 0.5;
+  $("vturn").value = state.vaseTurn || 0;
+  $("motion").value = state.motion ?? 0.35;
+  const cr = $("credits"); cr.innerHTML = "";
+  for (const c of (cat.credits || [])) {
+    const d = document.createElement("div");
+    const a = document.createElement("a"); a.href = c.url; a.textContent = c.title; a.style.color = "inherit";
+    d.append(a, ` by ${c.author} (${c.license})`); cr.appendChild(d);
+  }
+  setMode(state.mode, false);
+  refreshSel(); draw(); listSaved();
+}
+
+function setMode(m, push = true) {
+  state.mode = m;
+  $("m-studio").classList.toggle("sel", m === "studio");
+  $("m-showcase").classList.toggle("sel", m === "showcase");
+  $("studio").classList.toggle("hidden", m !== "studio");
+  $("showcase").classList.toggle("hidden", m !== "showcase");
+  if (push) send();
+  if (m === "studio") requestAnimationFrame(draw);
+}
+
+function addStem(s) {
+  snapshot();
+  const n = state.items.length, a = n * 2.39996, ring = Math.min(1, 0.35 + n * 0.12);
+  const ex = Math.cos(a) * GATHER_R * 0.6 * ring, ez = Math.sin(a) * GATHER_R * 0.6 * ring;
+  const lean = 0.04 + 0.02 * Math.min(n, 4);
+  const it = { uid: uid(), id: s.id, pos: [ex, GATHER_Y, ez],
+               head: [ex + Math.cos(a) * lean, GATHER_Y + 0.26 - 0.012 * Math.min(n, 8), ez + Math.sin(a) * lean],
+               turn: Math.round(Math.random() * 360), scale: 1 };
+  state.items.push(it); selected = it.uid;
+  refreshSel(); draw(); send();
+}
+
+function refreshSel() {
+  const it = sel();
+  $("selcard").classList.toggle("hidden", !it);
+  $("hint").classList.toggle("hidden", state.items.length > 0);
+  if (!it) return;
+  $("selname").textContent = stemDef(it.id)?.name || it.id;
+  $("turn").value = it.turn; $("size").value = it.scale;
+  const hasLeaves = !!stemDef(it.id)?.hasLeaves;
+  $("leaves").classList.toggle("hidden", !hasLeaves);
+  $("leaves").textContent = it.noLeaves ? "Leaves: off" : "Leaves: on";
+}
+
+// ---------------- drawing ----------------
+const F = $("front"), T = $("top");
+let fScale = 1, fOx = 0, fOy = 0, tScale = 1, tOx = 0, tOy = 0;
+function fit(c, aspect) {
+  const w = c.clientWidth, dpr = devicePixelRatio || 1;
+  c.width = Math.round(w * dpr); c.height = Math.round(w * aspect * dpr);
+  c.style.height = (w * aspect) + "px";
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return g;
+}
+const toF = p => [fOx + p[0] * fScale, fOy - p[1] * fScale];   // front: x right, y up
+const toT = p => [tOx + p[0] * tScale, tOy - p[2] * tScale];   // above: x right, z away (screen up)
+
+function draw() {
+  if (!cat || state.mode !== "studio") return;
+  // Front view.
+  let g = fit(F, 1.45); const W = F.clientWidth, H = W * 1.45;
+  fScale = H / 0.78; fOx = W / 2; fOy = H - 14;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = "#3a3e36"; g.beginPath(); g.moveTo(0, fOy); g.lineTo(W, fOy); g.stroke();
+  // The gather point: where a florist would hold the bunch (the vase opening, in the glasses).
+  const gp = toF([0, GATHER_Y, 0]);
+  g.strokeStyle = "#5c6156"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(gp[0] - 40, gp[1]); g.lineTo(gp[0] + 40, gp[1]); g.stroke(); g.setLineDash([]);
+  g.fillStyle = "#7d8274"; g.font = "10px system-ui"; g.textAlign = "left"; g.fillText("stems gather here", gp[0] + 44, gp[1] + 3);
+  for (const it of state.items) if (it.uid !== selected) drawStemF(g, it, false);
+  const s = sel(); if (s) drawStemF(g, s, true);
+  // Top view.
+  g = fit(T, F.clientHeight / Math.max(1, T.clientWidth)); const W2 = T.clientWidth, H2 = T.clientHeight;
+  tScale = Math.min(W2, H2) / 0.42; tOx = W2 / 2; tOy = H2 / 2;
+  g.clearRect(0, 0, W2, H2);
+  g.strokeStyle = "#5c6156"; g.setLineDash([3, 3]); g.lineWidth = 1.5; g.beginPath(); g.arc(tOx, tOy, GATHER_R * tScale, 0, 7); g.stroke(); g.setLineDash([]);
+  g.fillStyle = "#a5a89c"; g.font = "10px system-ui"; g.textAlign = "center"; g.fillText("you", tOx, H2 - 6);
+  for (const it of state.items) drawStemT(g, it, it.uid === selected);
+  // Limits from the drawing sizes, 20 px in from each edge; bring back anything that sits outside.
+  const m = 20, lim = { x: Math.min((W / 2 - m) / fScale, (W2 / 2 - m) / tScale), y: (fOy - m) / fScale, z: (H2 / 2 - m) / tScale };
+  const first = !viewLim || lim.x !== viewLim.x || lim.y !== viewLim.y || lim.z !== viewLim.z; viewLim = lim;
+  if (first) { let moved = false; for (const it of state.items) moved = keepOnScreen(it) || moved; if (moved) { draw(); send(); } }
+}
+
+function headR(it) { const d = stemDef(it.id); return Math.max(7, (d ? d.headSize : 0.05) * it.scale * 0.55 * fScale); }
+function drawStemF(g, it, on) {
+  const d = stemDef(it.id), e = toF(it.pos), h = toF(it.head);
+  g.strokeStyle = on ? "#c8e6c3" : "#6f9a6a"; g.lineWidth = on ? 2.5 : 1.6;
+  g.beginPath(); g.moveTo(e[0], e[1]); g.lineTo(h[0], h[1]); g.stroke();
+  // Below the gather point the stem carries on to its cut end (it will be in the vase).
+  const dx = e[0] - h[0], dy = e[1] - h[1], L = Math.hypot(dx, dy) || 1, tail = 0.16 * fScale;
+  const grad = g.createLinearGradient(e[0], e[1], e[0] + dx / L * tail, e[1] + dy / L * tail);
+  grad.addColorStop(0, on ? "#c8e6c3" : "#6f9a6a"); grad.addColorStop(1, "rgba(111,154,106,0)");
+  g.strokeStyle = grad; g.beginPath(); g.moveTo(e[0], e[1]); g.lineTo(e[0] + dx / L * tail, e[1] + dy / L * tail); g.stroke();
+  g.fillStyle = d ? d.color : "#fff"; g.beginPath();
+  if (d && d.kind === "eucalyptus") { g.ellipse(h[0], h[1] + headR(it) * 0.6, headR(it) * 0.6, headR(it) * 1.3, 0, 0, 7); }
+  else g.arc(h[0], h[1], headR(it), 0, 7);
+  g.fill();
+  if (on) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); }
+}
+function drawStemT(g, it, on) {
+  const d = stemDef(it.id), e = toT(it.pos), h = toT(it.head);
+  g.strokeStyle = on ? "#c8e6c3" : "#6f9a6a"; g.lineWidth = on ? 2 : 1.2;
+  g.beginPath(); g.moveTo(e[0], e[1]); g.lineTo(h[0], h[1]); g.stroke();
+  g.fillStyle = d ? d.color : "#fff"; g.globalAlpha = 0.85;
+  g.beginPath(); g.arc(h[0], h[1], Math.max(5, (d ? d.headSize : 0.05) * it.scale * 0.5 * tScale), 0, 7); g.fill();
+  g.globalAlpha = 1;
+  g.fillStyle = on ? "#fff" : "#9cc59a"; g.beginPath(); g.arc(e[0], e[1], on ? 5 : 3.5, 0, 7); g.fill();
+}
+
+// ---------------- dragging ----------------
+function nearest(list, x, y, max) {
+  let best = null, bd = max * max;
+  for (const o of list) { const dx = o.p[0] - x, dy = o.p[1] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+function local(c, ev) { const r = c.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+let drag = null;
+F.addEventListener("pointerdown", ev => {
+  if (!cat) return; const [x, y] = local(F, ev);
+  const hit = nearest(state.items.map(it => ({ it, p: toF(it.head) })), x, y, 34);
+  if (!hit) { selected = null; refreshSel(); draw(); return; }
+  snapshot(); selected = hit.it.uid; drag = { view: "front", it: hit.it }; F.setPointerCapture(ev.pointerId); refreshSel(); draw();
+});
+T.addEventListener("pointerdown", ev => {
+  if (!cat) return; const [x, y] = local(T, ev);
+  const opts = [];
+  for (const it of state.items) { opts.push({ it, part: "entry", p: toT(it.pos) }); opts.push({ it, part: "head", p: toT(it.head) }); }
+  // Prefer the selected stem's parts when they overlap others.
+  const s = sel(); const hit = (s && nearest(opts.filter(o => o.it === s), x, y, 26)) || nearest(opts, x, y, 26);
+  if (!hit) { selected = null; refreshSel(); draw(); return; }
+  snapshot(); selected = hit.it.uid; drag = { view: "top", it: hit.it, part: hit.part }; T.setPointerCapture(ev.pointerId); refreshSel(); draw();
+});
+function onMove(ev) {
+  if (!drag) return;
+  const it = drag.it;
+  if (drag.view === "front") {
+    const [x, y] = local(F, ev);
+    it.head[0] = (x - fOx) / fScale; it.head[1] = (fOy - y) / fScale; clampHead(it);
+  } else {
+    const [x, y] = local(T, ev), wx = (x - tOx) / tScale, wz = (tOy - y) / tScale;
+    if (drag.part === "entry") {
+      const dx = it.head[0] - it.pos[0], dz = it.head[2] - it.pos[2];
+      it.pos[0] = wx; it.pos[2] = wz; clampEntry(it);
+      it.head[0] = it.pos[0] + dx; it.head[2] = it.pos[2] + dz;   // the flower moves with its stem
+    } else { it.head[0] = wx; it.head[2] = wz; }
+    clampHead(it);
+  }
+  draw(); send();
+}
+F.addEventListener("pointermove", onMove); T.addEventListener("pointermove", onMove);
+for (const c of [F, T]) for (const e of ["pointerup", "pointercancel"]) c.addEventListener(e, () => { drag = null; });
+
+// ---------------- controls ----------------
+$("m-studio").onclick = () => setMode("studio");
+$("m-showcase").onclick = () => setMode("showcase");
+$("turn").oninput = e => { const it = sel(); if (it) { it.turn = +e.target.value; send(); } };
+$("size").oninput = e => { const it = sel(); if (it) { it.scale = +e.target.value; draw(); send(); } };
+for (const id of ["turn", "size"]) $(id).addEventListener("pointerdown", snapshot);
+$("leaves").onclick = () => { const it = sel(); if (!it) return; snapshot(); it.noLeaves = !it.noLeaves; refreshSel(); send(); };
+$("del").onclick = () => { snapshot(); state.items = state.items.filter(i => i.uid !== selected); selected = null; refreshSel(); draw(); send(); };
+$("dup").onclick = () => {
+  const it = sel(); if (!it) return; snapshot();
+  const c = JSON.parse(JSON.stringify(it)); c.uid = uid(); c.head[0] += 0.03; c.head[2] -= 0.02; c.turn = (c.turn + 70) % 360; clampHead(c);
+  state.items.push(c); selected = c.uid; refreshSel(); draw(); send();
+};
+$("undo").onclick = () => { if (!history.length) return; state.items = JSON.parse(history.pop()); if (!sel()) selected = null; refreshSel(); draw(); send(); };
+$("vturn").oninput = e => { state.vaseTurn = +e.target.value; send(); };
+$("motion").oninput = e => { state.motion = +e.target.value; send(); };
+$("bouquet").onchange = e => { state.bouquetId = e.target.value; send(); };
+$("cardsel").onchange = e => { state.card = e.target.value; send(); };
+$("move").onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "replace_vase" })); };
+$("dim").oninput = e => { state.dimming = +e.target.value; send(); };
+$("clipsrefresh").onclick = listClips;
+$("rec").onclick = () => { state.record = !(status && status.recording); send(); };
+$("clear").onclick = () => { if (!state.items.length || confirm("Remove every stem?")) { snapshot(); state.items = []; selected = null; refreshSel(); draw(); send(); } };
+
+// Saved arrangements live on this phone (browser storage), never online.
+function savedList() { try { return JSON.parse(localStorage.getItem("flower.saved") || "[]"); } catch { return []; } }
+function listSaved() {
+  const box = $("saved"); box.innerHTML = "";
+  const list = savedList();
+  if (!list.length) { box.innerHTML = '<p class="muted">Saved arrangements stay on this phone.</p>'; return; }
+  list.forEach((a, i) => {
+    const b = document.createElement("button"); b.textContent = a.name;
+    b.onclick = () => { snapshot(); state.items = JSON.parse(JSON.stringify(a.items)).filter(i => stemDef(i.id)); state.vaseTurn = a.vaseTurn || 0; selected = null; buildUI(); send(); };
+    b.oncontextmenu = ev => { ev.preventDefault(); if (confirm(`Delete "${a.name}"?`)) { list.splice(i, 1); localStorage.setItem("flower.saved", JSON.stringify(list)); listSaved(); } };
+    box.appendChild(b);
+  });
+}
+$("save").onclick = () => {
+  const name = prompt("Name this arrangement", `Arrangement ${savedList().length + 1}`); if (!name) return;
+  const list = savedList(); list.push({ name, vaseTurn: state.vaseTurn, items: state.items });
+  localStorage.setItem("flower.saved", JSON.stringify(list)); listSaved();
+};
+
+// ---------------- sharing ----------------
+// The arrangement rides in the link after "#", which browsers never send to any server.
+const b64u = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = str => decodeURIComponent(escape(atob(str.replace(/-/g, "+").replace(/_/g, "/"))));
+const mm = x => Math.round(x * 1000);
+function encodeArrangement() {
+  return b64u(JSON.stringify({ v: 1, t: Math.round(state.vaseTurn || 0), i: state.items.map(it =>
+    [it.id, mm(it.pos[0]), mm(it.pos[2]), mm(it.head[0]), mm(it.head[1]), mm(it.head[2]), Math.round(it.turn || 0), Math.round((it.scale || 1) * 100), it.noLeaves ? 1 : 0]) }));
+}
+function decodeArrangement(h) {
+  try {
+    const a = JSON.parse(unb64u(h)); if (a.v !== 1 || !Array.isArray(a.i)) return null;
+    // Only plain numbers in sensible ranges get through, whatever the link says.
+    const n = (x, lo, hi, d) => { x = Number(x); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+    return { vaseTurn: n(a.t, -180, 180, 0), items: a.i.slice(0, 40).filter(r => Array.isArray(r)).map(r => ({ uid: uid(), id: String(r[0]).slice(0, 40),
+      pos: [n(r[1], -60, 60, 0) / 1000, GATHER_Y, n(r[2], -60, 60, 0) / 1000],
+      head: [n(r[3], -500, 500, 0) / 1000, n(r[4], 0, 900, 450) / 1000, n(r[5], -500, 500, 0) / 1000],
+      turn: n(r[6], 0, 360, 0), scale: n(r[7], 60, 150, 100) / 100, noLeaves: !!r[8] })) };
+  } catch { return null; }
+}
+function shareURL() {
+  const base = STANDALONE ? location.origin + location.pathname : (localStorage.getItem("flower.site") || "https://mtacolion-glitch.github.io/flower-ar/");
+  return base + "#a=" + encodeArrangement();
+}
+$("share").onclick = async () => {
+  if (!state.items.length) { alert("Add some flowers first."); return; }
+  const url = shareURL();
+  try { if (navigator.share) { await navigator.share({ title: "Flower arrangement", url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(url); $("arnote").textContent = "Link copied."; } catch { prompt("Copy this link", url); }
+};
+$("toglasses").onclick = () => {
+  let addr = localStorage.getItem("flower.glasses") || "";
+  addr = prompt("Your glasses' address, as shown low in the glasses (numbers and a colon, like 192.168.1.20:8080)", addr); if (!addr) return;
+  addr = addr.replace(/^https?:\/\//, "").replace(/\/.*$/, ""); if (!addr.includes(":")) addr += ":8080";
+  localStorage.setItem("flower.glasses", addr);
+  location.href = `http://${addr}/#a=${encodeArrangement()}`;
+};
+
+// The vase the glasses would pick (same rules as FlowerViewer.PickVase), for the note and for AR.
+function pickVase(items) {
+  const n = Math.max(1, items.length); let top = 0.25;
+  if (items.length) { top = 0; for (const it of items) top = Math.max(top, it.head[1] - GATHER_Y); }
+  const want = Math.min(0.4, Math.max(0.1, top / 1.7)), needMouth = 0.008 + 0.0045 * Math.sqrt(n) * 2;
+  let best = cat.vases[0], bestScale = 1, bestCost = Infinity;
+  for (const v of cat.vases) {
+    const sc = Math.min(1.25, Math.max(0.8, want / v.height));
+    let cost = Math.abs(Math.log(v.height * sc / want));
+    if (n > v.capacity) cost += 0.5 * (n - v.capacity);
+    if (v.mouthRadius * sc < needMouth) cost += 2 * (needMouth / (v.mouthRadius * sc) - 1);
+    if (v.mouthRadius * sc > needMouth * 3 && n <= 3) cost += 0.6;
+    if (cost < bestCost) { bestCost = cost; best = v; bestScale = sc; }
+  }
+  return { vase: best, scale: Math.round(bestScale * 20) / 20 };
+}
+function standaloneVaseNote() { if (STANDALONE && cat && state.items.length) $("vasenote").textContent = `Vase: ${pickVase(state.items).vase.name}, chosen to suit your bunch.`; }
+
+$("ar").onclick = async () => {
+  if (!state.items.length) { alert("Add some flowers first."); return; }
+  $("arnote").textContent = "Building your arrangement…"; $("ar").disabled = true;
+  try {
+    const ar = await import("./ar.js");
+    const pv = pickVase(state.items);
+    await ar.viewInAR({ state, cat, vase: pv.vase, vaseScale: pv.scale, gatherY: GATHER_Y }, msg => $("arnote").textContent = msg);
+  } catch (e) { $("arnote").textContent = "Couldn't build the AR view: " + e.message; }
+  $("ar").disabled = false;
+};
+
+addEventListener("resize", draw);
+async function bootStandalone() {
+  const r = await fetch("catalog.json"); const c = await r.json();
+  cat = { stems: c.stems, vases: c.vases, bouquets: [], cards: [], dimmingSupported: false, credits: c.credits };
+  try { const saved = JSON.parse(localStorage.getItem("flower.current") || "null"); if (saved) adopt(saved); } catch {}
+  const h = location.hash.match(/a=([A-Za-z0-9_-]+)/); const shared = h && decodeArrangement(h[1]);
+  if (shared) { adopt(Object.assign({}, state, shared)); history.length = 0; $("arnote").textContent = "Someone shared this arrangement with you."; }
+  state.mode = "studio";
+  $("status").textContent = "On this phone"; $("conn").classList.add("on");
+  buildUI(); standaloneVaseNote();
+}
+// On the glasses' page: an arrangement opened from a shared link is offered to the glasses.
+function offerSharedOnGlasses() {
+  const h = location.hash.match(/a=([A-Za-z0-9_-]+)/); if (!h) return;
+  const shared = decodeArrangement(h[1]); window.history.replaceState(null, "", location.pathname + location.search);
+  if (!shared || !confirm(`Show this shared arrangement (${shared.items.length} flowers) on your glasses? It replaces what's there now.`)) return;
+  snapshot(); state.items = shared.items.filter(i => stemDef(i.id)); state.vaseTurn = shared.vaseTurn; selected = null; buildUI(); send();
+}
+if (STANDALONE) bootStandalone();
+else if (code) tryPair(code).then(ok => { if (ok) connect(); }); else showPair();
+</script>
+</body>
+</html>
